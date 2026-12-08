@@ -24,7 +24,7 @@ class AutoIPNPlugin(SettingsMixin, ValidationMixin, UrlsMixin, UserInterfaceMixi
     """Assigns an IPN when a part is saved, using a pattern per category."""
 
     TITLE = "AutoIPN Generator"
-    NAME = "AutoIPN"
+    NAME = "AutoIPN Generator"
     SLUG = "autoipn"
     DESCRIPTION = "Assigns an IPN when a part is saved, using a pattern per category."
     VERSION = PLUGIN_VERSION

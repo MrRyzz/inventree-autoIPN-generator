@@ -27,7 +27,7 @@ import {
   IconUpload,
 } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BASE, BulkAssignModal, type CategoryRow, Chip, IntegrationWarning, MONO, errorText } from './shared';
+import { BASE, BulkAssignModal, type CategoryRow, Chip, HEAD, IntegrationWarning, MONO, errorText } from './shared';
 
 type Suggestion = { category_id: number; prefix: string; conflict: boolean };
 type Overview = {
@@ -380,10 +380,10 @@ function CategoryCard({ context, overview, reload }: { context: InvenTreePluginC
       <Table verticalSpacing='sm' horizontalSpacing='md'>
         <Table.Thead bg='var(--mantine-color-default-hover)'>
           <Table.Tr>
-            <Table.Th w={420}>CATEGORY</Table.Th>
-            <Table.Th w={260}>PREFIX</Table.Th>
-            <Table.Th w={280}>PATTERN</Table.Th>
-            <Table.Th>NEXT EXAMPLE</Table.Th>
+            <Table.Th w={420} style={HEAD}>CATEGORY</Table.Th>
+            <Table.Th w={260} style={HEAD}>PREFIX</Table.Th>
+            <Table.Th w={280} style={HEAD}>PATTERN</Table.Th>
+            <Table.Th style={HEAD}>NEXT EXAMPLE</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>

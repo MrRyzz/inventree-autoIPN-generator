@@ -6,6 +6,13 @@ import { useEffect, useState } from 'react';
 
 export const BASE = '/plugin/autoipn';
 export const MONO = { fontFamily: 'var(--mantine-font-family-monospace)' };
+/** Table header style from the design: small, bold, uppercase, muted. */
+export const HEAD = {
+  fontSize: 'var(--mantine-font-size-xs)',
+  fontWeight: 700,
+  textTransform: 'uppercase' as const,
+  color: 'var(--mantine-color-dimmed)',
+};
 
 export type CategoryRow = {
   id: number;
@@ -124,12 +131,12 @@ export function BulkAssignModal({
             touched.
           </Text>
           <Table withTableBorder verticalSpacing='xs'>
-            <Table.Thead>
+            <Table.Thead bg='var(--mantine-color-default-hover)'>
               <Table.Tr>
-                <Table.Th>Category</Table.Th>
-                <Table.Th>Prefix</Table.Th>
-                <Table.Th>Parts</Table.Th>
-                <Table.Th>Example</Table.Th>
+                <Table.Th style={HEAD}>Category</Table.Th>
+                <Table.Th style={HEAD}>Prefix</Table.Th>
+                <Table.Th style={HEAD}>Parts</Table.Th>
+                <Table.Th style={HEAD}>Example</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
