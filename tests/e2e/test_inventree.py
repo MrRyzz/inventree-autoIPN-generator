@@ -39,6 +39,20 @@ def call(method: str, path: str, body=None):
         return exc.code, json.loads(exc.read() or b"null")
 
 
+CREATED = {"parts": [], "categories": []}
+
+
+@pytest.fixture(scope="session", autouse=True)
+def remove_created_records():
+    """Delete what the tests made, so the dev instance stays tidy."""
+    yield
+    for pk in CREATED["parts"]:
+        call("PATCH", f"/api/part/{pk}/", {"active": False})
+        call("DELETE", f"/api/part/{pk}/")
+    for pk in reversed(CREATED["categories"]):
+        call("DELETE", f"/api/part/category/{pk}/", {"delete_parts": True, "delete_child_categories": True})
+
+
 def unique(n=5) -> str:
     return "".join(random.choices(string.ascii_uppercase, k=n))
 
@@ -46,6 +60,7 @@ def unique(n=5) -> str:
 def make_category(parent=None, prefix=None, pattern=None) -> int:
     status, data = call("POST", "/api/part/category/", {"name": f"e2e {unique()}", "parent": parent})
     assert status == 201, data
+    CREATED["categories"].append(data["pk"])
     if prefix or pattern:
         status, rule = call("POST", f"/plugin/autoipn/category/{data['pk']}/", {"prefix": prefix, "pattern": pattern})
         assert status == 200, rule
@@ -55,6 +70,7 @@ def make_category(parent=None, prefix=None, pattern=None) -> int:
 def make_part(category, **fields) -> dict:
     status, data = call("POST", "/api/part/", {"name": f"e2e part {unique(8)}", "category": category, **fields})
     assert status == 201, data
+    CREATED["parts"].append(data["pk"])
     return data
 
 
@@ -110,3 +126,14 @@ def test_prefix_used_by_another_category_is_refused():
     status, errors = call("POST", f"/plugin/autoipn/category/{other}/", {"prefix": prefix})
 
     assert status == 400 and "already used" in errors["prefix"]
+
+
+def test_single_part_saved_before_its_prefix_can_be_assigned_from_the_part_page():
+    category = make_category()
+    part = make_part(category)
+    prefix = unique()
+    call("POST", f"/plugin/autoipn/category/{category}/", {"prefix": prefix, "pattern": "{prefix}-{seq:3}"})
+
+    status, result = call("POST", f"/plugin/autoipn/part/{part['pk']}/assign/")
+
+    assert (status, result["ipn"]) == (200, f"{prefix}-001")

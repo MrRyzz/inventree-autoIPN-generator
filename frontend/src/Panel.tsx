@@ -24,6 +24,8 @@ type CategoryRule = {
 };
 
 const SETTINGS_URL = '/settings/admin/plugin';
+// Matches rules.NO_PREFIX_REASON on the server.
+const NO_PREFIX = 'The category has no IPN prefix, and neither do its parents.';
 
 function CategoryPanel({ context }: { context: InvenTreePluginContext }) {
   const [rule, setRule] = useState<CategoryRule | null>(null);
@@ -179,13 +181,49 @@ function CategoryPanel({ context }: { context: InvenTreePluginContext }) {
 function PartPanel({ context }: { context: InvenTreePluginContext }) {
   const data = context.context ?? {};
   const name = data.category_name;
+  const [busy, setBusy] = useState(false);
+
+  const assign = () => {
+    setBusy(true);
+    context.api
+      .post(`${BASE}/part/${data.part}/assign/`)
+      .then((r) => {
+        notifications.show({ color: 'green', title: 'IPN assigned', message: r.data.ipn });
+        context.reloadInstance?.();
+        context.reloadContent?.();
+      })
+      .catch((e) => notifications.show({ color: 'red', title: 'No IPN assigned', message: errorText(e) }))
+      .finally(() => setBusy(false));
+  };
+
+  if (data.ready) {
+    return (
+      <Alert color='blue' icon={<IconAlertCircle size={18} />} title='No IPN yet'>
+        <Stack gap={8} align='flex-start'>
+          <Text size='sm'>
+            This part was saved before its category had an IPN rule. Category "{name}" now uses the prefix{' '}
+            <Text span style={MONO} fw={600}>
+              {data.prefix ?? '-'}
+            </Text>
+            .
+          </Text>
+          <Button size='xs' leftSection={<IconListCheck size={14} />} onClick={assign} loading={busy}>
+            Assign IPN
+          </Button>
+        </Stack>
+      </Alert>
+    );
+  }
+
   return (
     <Alert color='yellow' icon={<IconAlertTriangle size={18} />} title='No IPN assigned'>
       <Stack gap={4}>
         <Text size='sm'>
-          {name
-            ? `Category "${name}" has no IPN prefix. Set a prefix and the IPN is filled when the part is saved again.`
-            : 'This part has no category, so no IPN pattern applies. Pick a category with a prefix and save the part.'}
+          {data.reason && data.reason !== NO_PREFIX
+            ? data.reason
+            : name
+              ? `Category "${name}" has no IPN prefix. Set a prefix and the IPN is filled when the part is saved again.`
+              : 'This part has no category, so no IPN pattern applies. Pick a category with a prefix and save the part.'}
         </Text>
         {data.category && (
           <Anchor size='sm' fw={600} onClick={() => context.navigate(`/part/category/${data.category}/`)}>

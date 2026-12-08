@@ -283,3 +283,19 @@ class BulkAssignView(_PluginView):
             else:
                 skipped += 1
         return Response({"assigned": assigned, "skipped": skipped, "failed": failed})
+
+
+class PartAssignView(_PluginView):
+    """Assign an IPN to one part that has none."""
+
+    def post(self, request, pk):
+        from part.models import Part
+
+        part = Part.objects.get(pk=pk)
+        if part.IPN:
+            return Response({"ipn": part.IPN, "assigned": False})
+        try:
+            part.save()
+        except ValidationError as exc:
+            return Response({"error": "; ".join(exc.messages)}, status=400)
+        return Response({"ipn": part.IPN, "assigned": bool(part.IPN)})

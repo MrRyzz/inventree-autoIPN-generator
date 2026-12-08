@@ -101,6 +101,7 @@ class AutoIPNPlugin(SettingsMixin, ValidationMixin, UrlsMixin, UserInterfaceMixi
             path("import/", bind(views.ImportView), name="import"),
             path("bulk/preview/", bind(views.BulkPreviewView), name="bulk-preview"),
             path("bulk/assign/", bind(views.BulkAssignView), name="bulk-assign"),
+            path("part/<int:pk>/assign/", bind(views.PartAssignView), name="part-assign"),
         ]
 
     # UserInterfaceMixin
@@ -133,8 +134,12 @@ class AutoIPNPlugin(SettingsMixin, ValidationMixin, UrlsMixin, UserInterfaceMixi
                 "icon": "ti:alert-triangle:outline",
                 "source": self.plugin_static_file("Panel.js:renderPartPanel"),
                 "context": {
+                    "part": part.pk,
                     "category": part.category_id,
                     "category_name": part.category.name if part.category else None,
+                    "prefix": plan.prefix,
+                    # True: a rule applies now, the part was saved before it existed.
+                    "ready": plan.pattern is not None,
                     "reason": plan.skip_reason,
                 },
             }]
