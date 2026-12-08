@@ -7,6 +7,8 @@ name: Release
 on:
   release:
     types: [published]
+  # Dry run: build and test the package without publishing anything.
+  workflow_dispatch:
 
 jobs:
   build:
@@ -29,7 +31,14 @@ jobs:
           pip install pytest build
           pytest
           python -m build
+      - name: Check the wheel holds the frontend and the license
+        run: |
+          unzip -l dist/*.whl | tee /tmp/wheel.txt
+          grep -q "inventree_autoipn/static/Settings.js" /tmp/wheel.txt
+          grep -q "inventree_autoipn/static/Panel.js" /tmp/wheel.txt
+          grep -qi "licen[cs]e" /tmp/wheel.txt
       - name: Check the version matches the tag
+        if: github.event_name == 'release'
         run: |
           version=$(python -c "import inventree_autoipn as p; print(p.PLUGIN_VERSION)")
           test "v$version" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} does not match version $version"; exit 1; }
@@ -40,6 +49,7 @@ jobs:
 
   pypi:
     needs: build
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -53,6 +63,7 @@ jobs:
 
   attach:
     needs: build
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: write
