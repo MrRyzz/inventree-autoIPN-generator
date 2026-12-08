@@ -65,7 +65,7 @@ Prefixes and custom patterns are stored in each category's metadata under the `a
 ```bash
 cd dev && cp .env.example .env && docker compose up -d   # empty InvenTree on http://localhost:8090 (admin / inventree)
 cd ../frontend && npm install && npm run build           # builds into inventree_autoipn/static
-docker exec autoipn-dev-inventree-server-1 sh -c "cd src/backend/InvenTree && python manage.py collectplugins"
+docker exec autoipn-dev-inventree-server-1 invoke static   # first run, and after each frontend build
 ```
 
 The plugin folder is mounted into the dev container. Activate the plugin and the two integration settings once, then restart the container.
