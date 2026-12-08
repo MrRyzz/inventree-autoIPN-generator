@@ -35,6 +35,7 @@ version = { attr = "inventree_autoipn.PLUGIN_VERSION" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 110
