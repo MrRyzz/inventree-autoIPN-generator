@@ -2,7 +2,6 @@ import type { InvenTreePluginContext } from '@inventreedb/ui';
 import {
   ActionIcon,
   Badge,
-  Box,
   Button,
   FileButton,
   Group,
@@ -12,7 +11,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
@@ -68,8 +66,8 @@ function PatternCard({ context, settings, onSaved }: { context: InvenTreePluginC
 
   return (
     <Paper withBorder p='lg' radius='md'>
-      <Group align='flex-start' gap='xl' wrap='nowrap'>
-        <Stack gap={8} style={{ flex: 1 }}>
+      <Group align='flex-start' gap='xl'>
+        <Stack gap={8} style={{ flex: '1 1 360px' }}>
           <TextInput
             label='Default pattern'
             value={pattern}
@@ -101,7 +99,7 @@ function PatternCard({ context, settings, onSaved }: { context: InvenTreePluginC
             </Group>
           )}
         </Stack>
-        <Stack gap='md' w={420}>
+        <Stack gap='md' style={{ flex: '1 1 280px', maxWidth: 420 }}>
           <Select
             label='Sequence scope'
             description='{seq:N} counts separately for each prefix, or once for all parts.'
@@ -357,7 +355,7 @@ function CategoryCard({ context, overview, reload }: { context: InvenTreePluginC
             onChange={(e) => setSearch(e.currentTarget.value)}
           />
         </Group>
-        <Group gap='xs'>
+        <Group gap='xs' ml='auto'>
           <Button variant='light' leftSection={<IconSparkles size={16} />} onClick={suggest}>
             Suggest prefixes
           </Button>
@@ -380,10 +378,10 @@ function CategoryCard({ context, overview, reload }: { context: InvenTreePluginC
       <Table verticalSpacing='sm' horizontalSpacing='md'>
         <Table.Thead bg='var(--mantine-color-default-hover)'>
           <Table.Tr>
-            <Table.Th w={420} style={HEAD}>CATEGORY</Table.Th>
-            <Table.Th w={260} style={HEAD}>PREFIX</Table.Th>
-            <Table.Th w={280} style={HEAD}>PATTERN</Table.Th>
-            <Table.Th style={HEAD}>NEXT EXAMPLE</Table.Th>
+            <Table.Th style={HEAD}>CATEGORY</Table.Th>
+            <Table.Th style={HEAD}>PREFIX</Table.Th>
+            <Table.Th style={HEAD}>PATTERN</Table.Th>
+            <Table.Th style={{ ...HEAD, whiteSpace: 'nowrap' }}>NEXT EXAMPLE</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -446,11 +444,11 @@ function CategoryCard({ context, overview, reload }: { context: InvenTreePluginC
                 </Table.Td>
                 <Table.Td>
                   {example ? (
-                    <Text size='sm' style={state === 'conflict' ? undefined : MONO} c={state === 'conflict' ? 'red' : undefined}>
+                    <Text size='sm' style={{ whiteSpace: 'nowrap', ...(state === 'conflict' ? {} : MONO) }} c={state === 'conflict' ? 'red' : undefined}>
                       {example}
                     </Text>
                   ) : (
-                    <Text size='sm' c='dimmed' title={row.note ?? undefined}>
+                    <Text size='sm' c='dimmed' title={row.note ?? undefined} style={{ whiteSpace: 'nowrap' }}>
                       {row.note ? 'No prefix' : '-'}
                     </Text>
                   )}
@@ -512,12 +510,9 @@ function SettingsPage({ context }: { context: InvenTreePluginContext }) {
 
   return (
     <Stack gap='lg'>
-      <Box>
-        <Title order={3}>AutoIPN Generator</Title>
-        <Text size='sm' c='dimmed'>
-          Assigns an IPN when a part is saved, using a pattern per category.
-        </Text>
-      </Box>
+      <Text size='sm' c='dimmed'>
+        Assigns an IPN when a part is saved, using a pattern per category.
+      </Text>
       <IntegrationWarning urls={overview.flags.urls} iface={overview.flags.interface} />
       <PatternCard context={context} settings={overview.settings} onSaved={reload} />
       <CategoryCard context={context} overview={overview} reload={reload} />
