@@ -47,6 +47,8 @@ class _Prefix:
         return ctx["prefix"]
 
     def regex(self, ctx: dict) -> str:
+        if ctx.get("seq_scope") == "global":
+            return ".+?"
         return re.escape(ctx["prefix"])
 
 
@@ -146,14 +148,24 @@ class IPNPattern:
     def uses_prefix(self) -> bool:
         return any(isinstance(p, _Prefix) for p in self._parts)
 
-    def generate(self, prefix: str | None, existing, rng=None, max_attempts: int = 100) -> str:
+    def generate(
+        self,
+        prefix: str | None,
+        existing,
+        rng=None,
+        seq_scope: str = "prefix",
+        max_attempts: int = 100,
+    ) -> str:
         """Return the next free IPN for ``prefix``.
 
-        ``existing`` holds the IPNs already in use.
+        ``existing`` holds the IPNs already in use. With ``seq_scope="global"``
+        one {seq:N} counter is shared by every prefix.
         """
+        if self.uses_prefix and not prefix:
+            raise PatternError(f"Pattern '{self.text}' needs a prefix.")
         rng = rng or random.Random()
         taken = set(existing)
-        ctx = {"prefix": prefix}
+        ctx = {"prefix": prefix, "seq_scope": seq_scope}
         ctx["seq"] = self._next_seq(ctx, taken)
         if self._seq_width and ctx["seq"] >= 10**self._seq_width:
             raise self._exhausted(prefix)

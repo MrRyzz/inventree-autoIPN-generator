@@ -89,3 +89,10 @@ def test_sequence_past_its_width_raises_a_clear_error():
 def test_invalid_patterns_are_rejected_with_a_readable_reason(text, message):
     with pytest.raises(PatternError, match=re.escape(message)):
         IPNPattern.parse(text)
+
+
+def test_global_sequence_scope_counts_across_all_prefixes():
+    pattern = IPNPattern.parse("{prefix}-{seq:4}")
+    existing = ["RES-0003", "CAP-0007", "MEC-0001"]
+
+    assert pattern.generate(prefix="RES", existing=existing, seq_scope="global") == "RES-0008"
