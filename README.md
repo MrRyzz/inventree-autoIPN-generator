@@ -15,7 +15,7 @@ Give each part category a prefix. When a new part is saved, it gets an IPN like 
 
 ## Install
 
-Built and tested with InvenTree 1.7.5. You need an admin (superuser) account on your InvenTree.
+Built and tested with InvenTree 1.7.0 and 1.7.5. You need an admin (superuser) account on your InvenTree.
 
 ### 1. Install the package
 
@@ -78,7 +78,7 @@ Without these two settings, IPNs are still assigned when parts are saved. The se
 **3. Give your categories a prefix.** In the category table, click a prefix box and type, for example `RES` for resistors. Subcategories without their own prefix use their parent's, marked *inherited*. There are two shortcuts:
 
 - **Suggest prefixes** proposes three letters from each category name. Nothing is saved until you click *Apply suggestions*. Prefixes that are already taken are marked *conflict*; change them or leave them out.
-- **Import** reads a JSON file such as `{"Electronics|Resistors": "RES"}`. **Export** writes the current table in the same format.
+- **Import** reads a JSON file such as `{"Electronics|Resistors": "RES"}`. **Export** writes the current table in the same format. Category names are matched ignoring case and may contain `/`. Before anything is saved, you see which paths match no category, and which prefixes would end up on two categories; those are left out.
 
 ![Suggested prefixes](docs/images/suggest-prefixes.png)
 
@@ -100,7 +100,7 @@ The choices on the settings page cover the usual cases. For anything else, click
 | `{seq:N}` | The next number in sequence, N digits, zero padded. |
 | `{rand:N}` | A random N-digit number that no other part uses. |
 
-Anything else is copied as is. Every pattern needs a `{seq:N}` or a `{rand:N}`, so that no two parts get the same IPN.
+Anything else is copied as is. Every pattern needs a `{seq:N}` or a `{rand:N}`, so that no two parts get the same IPN. The default pattern counts up; for random numbers, use `{prefix}-{rand:4}`.
 
 | Pattern | Category prefix | Example IPN |
 | --- | --- | --- |
@@ -148,6 +148,8 @@ Prefixes and custom patterns are stored in each category's metadata under the `a
 **A part has no IPN.** Open the part's IPN tab to see why. Either its category and every parent above it have no prefix (set one), or the part was saved before the prefix existed (click *Assign IPN* there, or use *Assign missing IPNs* for many parts at once).
 
 **"Pattern … has no free IPN left".** Every number the pattern can make is taken for that prefix. Add a digit to the pattern.
+
+**"… does not match the PART_IPN_REGEX setting".** InvenTree's *IPN Regex* setting (*System Settings → Parts*) only allows IPNs that match it, and the pattern makes ones that don't. The part is not saved. Change the pattern or the setting; the settings page warns you about this as soon as the preview doesn't match.
 
 **Removing the plugin.** Deactivate or uninstall it from *Admin Center → Plugins*. IPNs already given stay as they are.
 

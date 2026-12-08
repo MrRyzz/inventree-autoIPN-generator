@@ -38,6 +38,16 @@ export function errorText(error: any): string {
   return error?.message ?? 'Request failed';
 }
 
+/** Shown when the pattern makes IPNs that InvenTree's PART_IPN_REGEX setting would refuse. */
+export function RegexWarning({ problem }: { problem?: string | null }) {
+  if (!problem) return null;
+  return (
+    <Alert color='orange' icon={<IconAlertCircle size={16} />} title='Pattern does not match PART_IPN_REGEX'>
+      {problem}
+    </Alert>
+  );
+}
+
 /** Shown when the plugin's API is unreachable because URL integration is off. */
 export function IntegrationWarning({ urls, iface }: { urls: boolean; iface: boolean }) {
   if (urls && iface) return null;

@@ -57,8 +57,8 @@ def unique(n=5) -> str:
     return "".join(random.choices(string.ascii_uppercase, k=n))
 
 
-def make_category(parent=None, prefix=None, pattern=None) -> int:
-    status, data = call("POST", "/api/part/category/", {"name": f"e2e {unique()}", "parent": parent})
+def make_category(parent=None, prefix=None, pattern=None, name=None) -> int:
+    status, data = call("POST", "/api/part/category/", {"name": name or f"e2e {unique()}", "parent": parent})
     assert status == 201, data
     CREATED["categories"].append(data["pk"])
     if prefix or pattern:
@@ -137,3 +137,46 @@ def test_single_part_saved_before_its_prefix_can_be_assigned_from_the_part_page(
     status, result = call("POST", f"/plugin/autoipn/part/{part['pk']}/assign/")
 
     assert (status, result["ipn"]) == (200, f"{prefix}-001")
+
+
+def test_import_matches_category_names_containing_a_slash_ignoring_case():
+    top = f"e2e {unique()}"
+    parent = make_category(name=top)
+    child = make_category(parent=parent, name=f"AC/DC {unique()} Adapters")
+    child_name = call("GET", f"/api/part/category/{child}/")[1]["name"]
+    prefix = unique()
+
+    status, result = call("POST", "/plugin/autoipn/import/?apply=1", {f"{top.upper()}|{child_name.lower()}": prefix})
+
+    assert (status, result["matched"], result["unknown_paths"]) == (200, 1, [])
+    assert call("GET", f"/plugin/autoipn/category/{child}/")[1]["prefix"] == prefix
+
+
+def test_import_reports_a_prefix_another_category_already_uses_and_skips_it():
+    prefix = unique()
+    make_category(prefix=prefix)
+    top = f"e2e {unique()}"
+    other = make_category(name=top)
+
+    status, result = call("POST", "/plugin/autoipn/import/?apply=1", {top: prefix})
+
+    assert (status, result["matched"]) == (200, 0)
+    assert result["conflicts"] == [{"path": top, "prefix": prefix}]
+    assert call("GET", f"/plugin/autoipn/category/{other}/")[1]["prefix"] is None
+
+
+def test_ipn_that_part_ipn_regex_would_refuse_gives_a_clear_error():
+    prefix = unique()
+    category = make_category(prefix=prefix, pattern="{prefix}-{seq:4}")
+    call("PATCH", "/api/settings/global/PART_IPN_REGEX/", {"value": "^[0-9]+$"})
+    try:
+        status, preview = call("POST", "/plugin/autoipn/preview/", {"pattern": "{prefix}-{seq:4}", "prefixes": [prefix]})
+        assert "PART_IPN_REGEX" in preview["regex_problem"]
+
+        status, data = call("POST", "/api/part/", {"name": f"e2e part {unique(8)}", "category": category})
+        if status == 201:
+            CREATED["parts"].append(data["pk"])
+        assert status == 400
+        assert "PART_IPN_REGEX" in json.dumps(data)
+    finally:
+        call("PATCH", "/api/settings/global/PART_IPN_REGEX/", {"value": ""})

@@ -27,7 +27,7 @@ import {
 } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PatternBuilder } from './builder';
-import { BASE, BulkAssignModal, type CategoryRow, Chip, HEAD, IntegrationWarning, MONO, errorText } from './shared';
+import { BASE, BulkAssignModal, type CategoryRow, Chip, HEAD, IntegrationWarning, MONO, RegexWarning, errorText } from './shared';
 
 type Suggestion = { category_id: number; prefix: string; conflict: boolean };
 type Overview = {
@@ -38,7 +38,13 @@ type Overview = {
 
 /** Validate a pattern on the server and show a few example IPNs. */
 export function usePreview(context: InvenTreePluginContext, pattern: string, prefixes?: string[]) {
-  const [result, setResult] = useState<{ valid: boolean; error?: string; uses_prefix?: boolean; examples?: string[] } | null>(null);
+  const [result, setResult] = useState<{
+    valid: boolean;
+    error?: string;
+    uses_prefix?: boolean;
+    examples?: string[];
+    regex_problem?: string | null;
+  } | null>(null);
   const key = prefixes?.join(',');
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -102,6 +108,7 @@ function PatternCard({ context, settings, onSaved }: { context: InvenTreePluginC
               ))}
             </Group>
           )}
+          <RegexWarning problem={preview?.regex_problem} />
         </Stack>
         <Stack gap='md' style={{ flex: '1 1 280px', maxWidth: 420 }}>
           <Select
@@ -260,6 +267,7 @@ function PatternCell({
                 </Text>
               </Text>
             )}
+            <RegexWarning problem={preview?.regex_problem} />
             <Group justify='space-between'>
               <Button
                 variant='subtle'
@@ -373,9 +381,16 @@ function CategoryCard({ context, overview, reload }: { context: InvenTreePluginC
     try {
       const check = await context.api.post(`${BASE}/import/`, data);
       const unknown: string[] = check.data.unknown_paths;
+      const conflicts: { path: string; prefix: string }[] = check.data.conflicts ?? [];
       const ok = window.confirm(
         `${check.data.matched} categories will get a prefix.` +
           (unknown.length ? `\n${unknown.length} paths match no category and are skipped:\n${unknown.slice(0, 5).join('\n')}` : '') +
+          (conflicts.length
+            ? `\n${conflicts.length} prefixes would be used by two categories and are skipped:\n${conflicts
+                .slice(0, 5)
+                .map((c) => `${c.path} → ${c.prefix}`)
+                .join('\n')}`
+            : '') +
           '\n\nApply?',
       );
       if (!ok) return;

@@ -13,7 +13,8 @@ from rest_framework.views import APIView
 
 from . import service
 from .pattern import IPNPattern, IPNSpaceExhausted, PatternError
-from .prefix_map import PrefixMapError, export_prefix_map, read_prefix_map
+from .rules import regex_problem
+from .prefix_map import PrefixMapError, category_paths, export_prefix_map, read_prefix_map
 from .suggest import suggest_prefixes
 
 PREVIEW_PREFIXES = ["RES", "CAP", "MEC"]
@@ -87,14 +88,22 @@ class PreviewView(_PluginView):
             return Response({"valid": False, "error": str(exc)})
 
         prefixes = request.data.get("prefixes") or (PREVIEW_PREFIXES if pattern.uses_prefix else [None])
-        examples = []
+        examples, problem, regex = [], None, service.ipn_regex()
         for prefix in prefixes[:3]:
             try:
                 existing = service.existing_ipns(pattern.stem(prefix, rules.seq_scope))
-                examples.append(pattern.generate(prefix, existing, seq_scope=rules.seq_scope))
+                example = pattern.generate(prefix, existing, seq_scope=rules.seq_scope)
             except (IPNSpaceExhausted, PatternError) as exc:
                 examples.append(str(exc))
-        return Response({"valid": True, "uses_prefix": pattern.uses_prefix, "examples": examples})
+                continue
+            examples.append(example)
+            problem = problem or regex_problem(example, regex)
+        return Response({
+            "valid": True,
+            "uses_prefix": pattern.uses_prefix,
+            "examples": examples,
+            "regex_problem": problem,
+        })
 
 
 class CategoryRuleView(_PluginView):
@@ -188,18 +197,18 @@ class ApplyPrefixesView(_PluginView):
         return Response({"saved": len(prefixes)})
 
 
-def _paths():
+def _paths() -> dict[tuple[str, ...], int]:
     from part.models import PartCategory
 
-    return {
-        tuple(c.pathstring.split("/")): c
-        for c in PartCategory.objects.all()
-    }
+    return category_paths(PartCategory.objects.values_list("pk", "name", "parent_id"))
 
 
 class ExportView(_PluginView):
     def get(self, request):
-        rows = [(path, service.read_rule(c).prefix) for path, c in _paths().items()]
+        from part.models import PartCategory
+
+        prefixes = {c.pk: service.read_rule(c).prefix for c in PartCategory.objects.all()}
+        rows = [(path, prefixes.get(pk)) for path, pk in _paths().items()]
         return Response(export_prefix_map(sorted(rows)))
 
 
@@ -207,9 +216,9 @@ class ImportView(_PluginView):
     """Body: the prefix map itself. ?apply=1 saves, otherwise only reports."""
 
     def post(self, request):
-        paths = _paths()
+        current = {pk: prefix for prefix, pk in _used_prefixes().items()}
         try:
-            result = read_prefix_map(request.data, {p: c.pk for p, c in paths.items()})
+            result = read_prefix_map(request.data, _paths(), current=current)
         except PrefixMapError as exc:
             return Response({"error": str(exc)}, status=400)
         if request.query_params.get("apply"):
@@ -220,6 +229,7 @@ class ImportView(_PluginView):
         return Response({
             "matched": len(result.prefixes),
             "unknown_paths": result.unknown_paths,
+            "conflicts": [asdict(c) for c in result.conflicts],
             "applied": bool(request.query_params.get("apply")),
         })
 

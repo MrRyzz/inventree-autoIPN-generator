@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from .pattern import IPNPattern, IPNSpaceExhausted, PatternError
-from .rules import CategoryRule, Plan, Settings, resolve
+from .rules import CategoryRule, Plan, Settings, regex_problem, resolve
 
 METADATA_KEY = "autoipn"
 NO_IPN = Q(IPN__isnull=True) | Q(IPN="")
@@ -60,6 +60,13 @@ def next_ipn(plan: Plan, settings: Settings, exclude_pk=None, taken=()) -> str:
     return pattern.generate(plan.prefix, existing, seq_scope=settings.seq_scope)
 
 
+def ipn_regex() -> str:
+    """InvenTree's PART_IPN_REGEX setting; every IPN must match it to be saved."""
+    from common.settings import get_global_setting
+
+    return get_global_setting("PART_IPN_REGEX", "", create=False) or ""
+
+
 def assign_ipn(part, settings: Settings) -> None:
     """Fill ``part.IPN`` in place if it is empty and a rule applies."""
     if part.IPN:
@@ -68,9 +75,13 @@ def assign_ipn(part, settings: Settings) -> None:
     if plan.pattern is None:
         return
     try:
-        part.IPN = next_ipn(plan, settings, exclude_pk=part.pk)
+        ipn = next_ipn(plan, settings, exclude_pk=part.pk)
     except (IPNSpaceExhausted, PatternError) as exc:
         raise ValidationError(str(exc)) from exc
+    problem = regex_problem(ipn, ipn_regex())
+    if problem:
+        raise ValidationError(problem)
+    part.IPN = ipn
 
 
 @dataclass
@@ -99,6 +110,7 @@ def category_rows(settings: Settings) -> list[CategoryRow]:
     )
     categories = list(PartCategory.objects.all().order_by("tree_id", "lft"))
     by_id = {c.pk: c for c in categories}
+    regex = ipn_regex()
 
     rows = []
     for category in categories:
@@ -114,6 +126,8 @@ def category_rows(settings: Settings) -> list[CategoryRow]:
                 example = next_ipn(plan, settings)
             except (IPNSpaceExhausted, PatternError) as exc:
                 note = str(exc)
+            else:
+                note = regex_problem(example, regex)
         rows.append(
             CategoryRow(
                 id=category.pk,

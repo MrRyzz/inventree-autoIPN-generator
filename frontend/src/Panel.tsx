@@ -5,7 +5,7 @@ import { IconAlertCircle, IconAlertTriangle, IconEye, IconListCheck } from '@tab
 import { useCallback, useEffect, useState } from 'react';
 import { PatternBuilder } from './builder';
 import { usePreview } from './Settings';
-import { BASE, BulkAssignModal, Chip, IntegrationWarning, MONO, errorText } from './shared';
+import { BASE, BulkAssignModal, Chip, IntegrationWarning, MONO, RegexWarning, errorText } from './shared';
 
 type CategoryRule = {
   id: number;
@@ -141,6 +141,7 @@ function CategoryPanel({ context }: { context: InvenTreePluginContext }) {
           </Text>
         </Group>
       )}
+      <RegexWarning problem={preview?.regex_problem} />
 
       {rule.missing > 0 && (
         <Paper withBorder p='sm' radius='md'>

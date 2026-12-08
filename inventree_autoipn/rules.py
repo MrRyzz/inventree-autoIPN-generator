@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from .pattern import IPNPattern, PatternError
@@ -53,3 +54,19 @@ def resolve(chain: list[CategoryRule], settings: Settings) -> Plan:
         return Plan(None, None, skip_reason=NO_PREFIX_REASON)
 
     return Plan(prefix, pattern, prefix_inherited=bool(owner))
+
+
+def regex_problem(ipn: str, regex: str) -> str | None:
+    """Explain why ``ipn`` would fail InvenTree's PART_IPN_REGEX setting, if it would."""
+    regex = (regex or "").strip()
+    if not regex:
+        return None
+    try:
+        if re.search(regex, ipn):
+            return None
+    except re.error:
+        return None
+    return (
+        f"The IPN {ipn} does not match the PART_IPN_REGEX setting ({regex}), "
+        "so InvenTree would refuse it. Change the pattern or that setting."
+    )
