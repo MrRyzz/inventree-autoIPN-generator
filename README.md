@@ -120,9 +120,13 @@ A category can have its own pattern: click the pencil in the *Pattern* column, o
 
   ![Category IPN tab](docs/images/category-tab.png)
 
-- **Part page, IPN tab**: only shows up on parts without an IPN, and says why they don't have one.
+- **Part page, IPN tab**: only shows up on parts without an IPN, and says why they don't have one. If the category has no prefix, it says so:
 
-  ![Part without an IPN](docs/images/part-warning.png)
+  ![Part in a category without a prefix](docs/images/part-warning.png)
+
+  If the part was saved before its category got a prefix, one click gives it an IPN:
+
+  ![Part saved before its category had a prefix](docs/images/part-ready.png)
 
 ## Settings
 
@@ -141,7 +145,7 @@ Prefixes and custom patterns are stored in each category's metadata under the `a
 
 **The settings page is empty or says some features are off.** Turn on *Enable URL integration* and *Enable interface integration* (Install, step 3) and restart InvenTree.
 
-**A new part got no IPN.** Its category, and every parent above it, has no prefix. Open the part's IPN tab to see why, set a prefix, and save the part again or use *Assign missing IPNs*.
+**A part has no IPN.** Open the part's IPN tab to see why. Either its category and every parent above it have no prefix (set one), or the part was saved before the prefix existed (click *Assign IPN* there, or use *Assign missing IPNs* for many parts at once).
 
 **"Pattern … has no free IPN left".** Every number the pattern can make is taken for that prefix. Add a digit to the pattern.
 

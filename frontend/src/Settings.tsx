@@ -529,7 +529,7 @@ function CategoryCard({ context, overview, reload }: { context: InvenTreePluginC
           <Group gap={8}>
             <IconSparkles size={16} color='var(--mantine-color-yellow-9)' />
             <Text size='sm'>
-              {suggestionList.length - conflicts} suggested prefixes
+              {suggestionList.length - conflicts} suggested prefix{suggestionList.length - conflicts === 1 ? '' : 'es'}
               {conflicts > 0 && `, ${conflicts} conflict${conflicts > 1 ? 's' : ''}`}. Nothing is saved until you apply.
             </Text>
           </Group>
