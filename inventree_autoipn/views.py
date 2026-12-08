@@ -66,7 +66,7 @@ class OverviewView(_PluginView):
     def get(self, request):
         rules = self.rule_settings()
         return Response({
-            "settings": asdict(rules),
+            "settings": {key: self.plugin.get_setting(key) for key in self.plugin.SETTINGS},
             "flags": _interface_flags(),
             "categories": [asdict(row) for row in service.category_rows(rules)],
         })
