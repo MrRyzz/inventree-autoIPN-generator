@@ -1,0 +1,112 @@
+"""End-to-end checks against a running InvenTree with the plugin active.
+
+Run against the dev stack in ``dev/``:
+
+    AUTOIPN_E2E_URL=http://localhost:8090 AUTOIPN_E2E_TOKEN=<api token> pytest tests/e2e
+
+Skipped when the variables are not set. Never point this at a production server:
+it creates categories and parts.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import random
+import string
+import urllib.error
+import urllib.request
+
+import pytest
+
+URL = os.environ.get("AUTOIPN_E2E_URL")
+TOKEN = os.environ.get("AUTOIPN_E2E_TOKEN")
+
+pytestmark = pytest.mark.skipif(not (URL and TOKEN), reason="AUTOIPN_E2E_URL / AUTOIPN_E2E_TOKEN not set")
+
+
+def call(method: str, path: str, body=None):
+    request = urllib.request.Request(
+        URL.rstrip("/") + path,
+        method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={"Authorization": f"Token {TOKEN}", "Content-Type": "application/json", "Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request) as response:
+            return response.status, json.loads(response.read() or b"null")
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.loads(exc.read() or b"null")
+
+
+def unique(n=5) -> str:
+    return "".join(random.choices(string.ascii_uppercase, k=n))
+
+
+def make_category(parent=None, prefix=None, pattern=None) -> int:
+    status, data = call("POST", "/api/part/category/", {"name": f"e2e {unique()}", "parent": parent})
+    assert status == 201, data
+    if prefix or pattern:
+        status, rule = call("POST", f"/plugin/autoipn/category/{data['pk']}/", {"prefix": prefix, "pattern": pattern})
+        assert status == 200, rule
+    return data["pk"]
+
+
+def make_part(category, **fields) -> dict:
+    status, data = call("POST", "/api/part/", {"name": f"e2e part {unique(8)}", "category": category, **fields})
+    assert status == 201, data
+    return data
+
+
+def test_new_part_gets_an_ipn_from_its_category_prefix():
+    prefix = unique()
+    category = make_category(prefix=prefix, pattern="{prefix}-{seq:4}")
+
+    first = make_part(category)
+    second = make_part(category)
+
+    assert (first["IPN"], second["IPN"]) == (f"{prefix}-0001", f"{prefix}-0002")
+
+
+def test_subcategory_without_prefix_uses_the_parent_prefix():
+    prefix = unique()
+    parent = make_category(prefix=prefix, pattern="{prefix}-{seq:3}")
+    child = make_category(parent=parent)
+
+    assert make_part(child)["IPN"] == f"{prefix}-001"
+
+
+def test_category_without_prefix_leaves_ipn_empty():
+    assert not make_part(make_category())["IPN"]
+
+
+def test_ipn_typed_by_the_user_is_kept():
+    category = make_category(prefix=unique())
+    typed = f"HAND-{unique()}"
+
+    assert make_part(category, IPN=typed)["IPN"] == typed
+
+
+def test_bulk_assign_fills_parts_created_before_the_category_had_a_prefix():
+    category = make_category()
+    part = make_part(category)
+    assert not part["IPN"]
+
+    prefix = unique()
+    call("POST", f"/plugin/autoipn/category/{category}/", {"prefix": prefix, "pattern": "{prefix}-{seq:2}"})
+    status, preview = call("GET", f"/plugin/autoipn/bulk/preview/?category={category}")
+    assert (status, preview["assignable"]) == (200, 1)
+
+    status, result = call("POST", f"/plugin/autoipn/bulk/assign/?category={category}")
+    assert (status, result["assigned"]) == (200, 1)
+    assert call("GET", f"/api/part/{part['pk']}/")[1]["IPN"] == f"{prefix}-01"
+
+
+def test_prefix_used_by_another_category_is_refused():
+    prefix = unique()
+    make_category(prefix=prefix)
+    other = make_category()
+
+    status, errors = call("POST", f"/plugin/autoipn/category/{other}/", {"prefix": prefix})
+
+    assert status == 400 and "already used" in errors["prefix"]

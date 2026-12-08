@@ -96,3 +96,18 @@ def test_global_sequence_scope_counts_across_all_prefixes():
     existing = ["RES-0003", "CAP-0007", "MEC-0001"]
 
     assert pattern.generate(prefix="RES", existing=existing, seq_scope="global") == "RES-0008"
+
+
+def test_existing_ipns_are_compared_without_regard_to_case():
+    # InvenTree rejects duplicate IPNs case-insensitively.
+    pattern = IPNPattern.parse("{prefix}-{rand:1}")
+    existing = [f"cap-{n}" for n in range(10) if n != 4]
+
+    assert pattern.generate(prefix="CAP", existing=existing, rng=AlwaysRandom(0)) == "CAP-4"
+
+
+def test_stem_is_the_fixed_text_before_the_first_number():
+    assert IPNPattern.parse("{prefix}-{seq:4}").stem("RES") == "RES-"
+    assert IPNPattern.parse("PRT-{rand:5}").stem(None) == "PRT-"
+    assert IPNPattern.parse("{seq:4}-{prefix}").stem("RES") == ""
+    assert IPNPattern.parse("{prefix}-{seq:4}").stem("RES", seq_scope="global") == ""

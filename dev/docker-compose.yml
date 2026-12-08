@@ -101,6 +101,8 @@ services:
         volumes:
             # Data volume must map to /home/inventree/data
             - ${INVENTREE_EXT_VOLUME}:/home/inventree/data:z
+            # autoIPN: load the plugin straight from the source tree
+            - ../inventree_autoipn:/home/inventree/data/plugins/inventree_autoipn:z
         healthcheck:
             test:
                 [
@@ -126,6 +128,8 @@ services:
         volumes:
             # Data volume must map to /home/inventree/data
             - ${INVENTREE_EXT_VOLUME}:/home/inventree/data:z
+            # autoIPN: load the plugin straight from the source tree
+            - ../inventree_autoipn:/home/inventree/data/plugins/inventree_autoipn:z
         healthcheck:
             test: ['CMD-SHELL', 'invoke worker-health']
             interval: 60s

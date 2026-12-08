@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "inventree-autoipn-generator"
+description = "InvenTree plugin that assigns IPNs from a pattern per part category."
+dynamic = ["version"]
+authors = [{ name = "MrRyzz" }]
+readme = "README.md"
+license = "MIT"
+keywords = ["inventree", "plugin", "ipn"]
+requires-python = ">=3.10"
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Framework :: InvenTree",
+]
+
+[project.urls]
+Homepage = "https://github.com/MrRyzz/inventree-autoIPN-generator"
+
+[project.entry-points."inventree_plugins"]
+AutoIPNPlugin = "inventree_autoipn.core:AutoIPNPlugin"
+
+[tool.setuptools.packages.find]
+include = ["inventree_autoipn*"]
+
+[tool.setuptools.package-data]
+inventree_autoipn = ["static/**/*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "inventree_autoipn.PLUGIN_VERSION" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110

@@ -164,7 +164,7 @@ class IPNPattern:
         if self.uses_prefix and not prefix:
             raise PatternError(f"Pattern '{self.text}' needs a prefix.")
         rng = rng or random.Random()
-        taken = set(existing)
+        taken = {ipn.upper() for ipn in existing}
         ctx = {"prefix": prefix, "seq_scope": seq_scope}
         ctx["seq"] = self._next_seq(ctx, taken)
         if self._seq_width and ctx["seq"] >= 10**self._seq_width:
@@ -174,16 +174,28 @@ class IPNPattern:
         for _ in range(max_attempts if rands else 1):
             ctx["rand"] = [rng.randrange(10**r.width) for r in rands]
             candidate = self._render(ctx)
-            if candidate not in taken:
+            if candidate.upper() not in taken:
                 return candidate
 
         # Guessing kept colliding: the space is nearly full. Walk it in order.
         for values in itertools.product(*(range(10**r.width) for r in rands)):
             ctx["rand"] = list(values)
             candidate = self._render(ctx)
-            if candidate not in taken:
+            if candidate.upper() not in taken:
                 return candidate
         raise self._exhausted(prefix)
+
+    def stem(self, prefix: str | None, seq_scope: str = "prefix") -> str:
+        """Fixed text every generated IPN starts with; used to narrow DB lookups."""
+        text = ""
+        for part in self._parts:
+            if isinstance(part, _Literal):
+                text += part.text
+            elif isinstance(part, _Prefix) and seq_scope != "global":
+                text += prefix or ""
+            else:
+                break
+        return text
 
     def _render(self, ctx: dict) -> str:
         return "".join(part.render(ctx) for part in self._parts)
@@ -203,7 +215,7 @@ class IPNPattern:
         return re.compile("".join(part.regex(ctx) for part in self._parts))
 
     def _next_seq(self, ctx: dict, existing) -> int:
-        matcher = self._matcher(ctx)
+        matcher = re.compile(self._matcher(ctx).pattern, re.IGNORECASE)
         highest = 0
         for ipn in existing:
             match = matcher.fullmatch(ipn)
