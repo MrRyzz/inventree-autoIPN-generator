@@ -1,8 +1,9 @@
 import type { InvenTreePluginContext } from '@inventreedb/ui';
-import { Alert, Anchor, Button, Group, Paper, Radio, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Box, Button, Group, Paper, Radio, Stack, Text, TextInput, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAlertCircle, IconAlertTriangle, IconEye, IconListCheck } from '@tabler/icons-react';
 import { useCallback, useEffect, useState } from 'react';
+import { PatternBuilder } from './builder';
 import { usePreview } from './Settings';
 import { BASE, BulkAssignModal, Chip, IntegrationWarning, MONO, errorText } from './shared';
 
@@ -119,13 +120,13 @@ function CategoryPanel({ context }: { context: InvenTreePluginContext }) {
           </Stack>
         </Radio.Group>
         {custom && (
-          <TextInput
-            maw={360}
-            value={pattern}
-            onChange={(e) => setPattern(e.currentTarget.value)}
-            error={preview && !preview.valid ? preview.error : undefined}
-            styles={{ input: MONO }}
-          />
+          <Box pl={28}>
+            <PatternBuilder
+              value={pattern}
+              onChange={setPattern}
+              error={preview && !preview.valid ? preview.error : undefined}
+            />
+          </Box>
         )}
       </Stack>
 

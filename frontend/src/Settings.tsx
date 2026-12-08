@@ -6,6 +6,7 @@ import {
   FileButton,
   Group,
   Paper,
+  Popover,
   Select,
   Stack,
   Table,
@@ -25,6 +26,7 @@ import {
   IconUpload,
 } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PatternBuilder } from './builder';
 import { BASE, BulkAssignModal, type CategoryRow, Chip, HEAD, IntegrationWarning, MONO, errorText } from './shared';
 
 type Suggestion = { category_id: number; prefix: string; conflict: boolean };
@@ -36,7 +38,7 @@ type Overview = {
 
 /** Validate a pattern on the server and show a few example IPNs. */
 export function usePreview(context: InvenTreePluginContext, pattern: string, prefixes?: string[]) {
-  const [result, setResult] = useState<{ valid: boolean; error?: string; examples?: string[] } | null>(null);
+  const [result, setResult] = useState<{ valid: boolean; error?: string; uses_prefix?: boolean; examples?: string[] } | null>(null);
   const key = prefixes?.join(',');
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -59,34 +61,36 @@ function PatternCard({ context, settings, onSaved }: { context: InvenTreePluginC
   const [fallback, setFallback] = useState(settings.FALLBACK_PATTERN);
   const preview = usePreview(context, pattern);
 
+  const fallbackPreview = usePreview(context, fallback || '{seq:1}', ['']);
+
   const save = (key: string, value: string) =>
     saveSetting(context, key, value)
       .then(onSaved)
       .catch((e) => notifications.show({ color: 'red', title: 'Not saved', message: errorText(e) }));
 
+  // Save a few moments after the last change, once the server says the pattern is valid.
+  useEffect(() => {
+    if (pattern === settings.DEFAULT_PATTERN || !preview?.valid) return;
+    const timer = setTimeout(() => save('DEFAULT_PATTERN', pattern), 600);
+    return () => clearTimeout(timer);
+  }, [pattern, preview?.valid]);
+
+  useEffect(() => {
+    if (fallback === settings.FALLBACK_PATTERN || !fallbackPreview?.valid || fallbackPreview.uses_prefix) return;
+    const timer = setTimeout(() => save('FALLBACK_PATTERN', fallback), 600);
+    return () => clearTimeout(timer);
+  }, [fallback, fallbackPreview?.valid]);
+
   return (
     <Paper withBorder p='lg' radius='md'>
       <Group align='flex-start' gap='xl'>
         <Stack gap={8} style={{ flex: '1 1 360px' }}>
-          <TextInput
+          <PatternBuilder
             label='Default pattern'
             value={pattern}
-            onChange={(e) => setPattern(e.currentTarget.value)}
-            onBlur={() => pattern !== settings.DEFAULT_PATTERN && preview?.valid && save('DEFAULT_PATTERN', pattern)}
+            onChange={setPattern}
             error={preview && !preview.valid ? preview.error : undefined}
-            styles={{ input: MONO }}
           />
-          <Group gap={6}>
-            <Text size='xs' c='dimmed'>
-              Variables:
-            </Text>
-            <Chip>{'{prefix}'}</Chip>
-            <Chip>{'{seq:N}'}</Chip>
-            <Chip>{'{rand:N}'}</Chip>
-            <Text size='xs' c='dimmed'>
-              Anything else is literal text.
-            </Text>
-          </Group>
           {preview?.valid && (
             <Group gap='md' p='sm' bg='var(--mantine-color-blue-light)' style={{ borderRadius: 6 }}>
               <IconEye size={16} color='var(--mantine-color-blue-6)' />
@@ -125,12 +129,18 @@ function PatternCard({ context, settings, onSaved }: { context: InvenTreePluginC
             inputWrapperOrder={['label', 'input', 'description']}
           />
           {settings.NO_PREFIX_MODE === 'fallback' && (
-            <TextInput
+            <PatternBuilder
               label='Fallback pattern'
+              fixedOnly
               value={fallback}
-              onChange={(e) => setFallback(e.currentTarget.value)}
-              onBlur={() => fallback !== settings.FALLBACK_PATTERN && save('FALLBACK_PATTERN', fallback)}
-              styles={{ input: MONO }}
+              onChange={setFallback}
+              error={
+                fallbackPreview?.uses_prefix
+                  ? 'The fallback is for categories without a prefix, so it cannot use {prefix}.'
+                  : fallbackPreview && !fallbackPreview.valid
+                    ? fallbackPreview.error
+                    : undefined
+              }
             />
           )}
         </Stack>
@@ -201,30 +211,26 @@ function PrefixCell({
   );
 }
 
-function PatternCell({ context, row, onSave }: { context: InvenTreePluginContext; row: CategoryRow; onSave: (pattern: string) => void }) {
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(row.pattern ?? '');
-  const preview = usePreview(context, value || '{seq:1}');
+function PatternCell({
+  context,
+  row,
+  defaultPattern,
+  onSave,
+}: {
+  context: InvenTreePluginContext;
+  row: CategoryRow;
+  defaultPattern: string;
+  onSave: (pattern: string) => void;
+}) {
+  const [opened, setOpened] = useState(false);
+  const [value, setValue] = useState(row.pattern ?? defaultPattern);
+  const preview = usePreview(context, opened ? value : '{seq:1}', [row.effective_prefix ?? 'PFX']);
 
-  if (editing) {
-    return (
-      <TextInput
-        size='sm'
-        autoFocus
-        value={value}
-        placeholder='Default'
-        error={value && preview && !preview.valid ? preview.error : undefined}
-        onChange={(e) => setValue(e.currentTarget.value)}
-        onBlur={() => {
-          setEditing(false);
-          if (value !== (row.pattern ?? '') && (!value || preview?.valid)) onSave(value);
-          else setValue(row.pattern ?? '');
-        }}
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        styles={{ input: MONO }}
-      />
-    );
-  }
+  const open = () => {
+    setValue(row.pattern ?? defaultPattern);
+    setOpened(true);
+  };
+
   return (
     <Group gap={8} wrap='nowrap'>
       {row.pattern ? (
@@ -234,9 +240,57 @@ function PatternCell({ context, row, onSave }: { context: InvenTreePluginContext
           Default
         </Text>
       )}
-      <ActionIcon variant='subtle' color='gray' size='sm' onClick={() => setEditing(true)} aria-label='Edit pattern'>
-        <IconPencil size={14} />
-      </ActionIcon>
+      <Popover opened={opened} onChange={setOpened} position='bottom-start' shadow='md' withArrow trapFocus>
+        <Popover.Target>
+          <ActionIcon variant='subtle' color='gray' size='sm' onClick={open} aria-label='Edit pattern'>
+            <IconPencil size={14} />
+          </ActionIcon>
+        </Popover.Target>
+        <Popover.Dropdown>
+          <Stack gap='sm'>
+            <Text size='sm' fw={600}>
+              Pattern for {row.name}
+            </Text>
+            <PatternBuilder value={value} onChange={setValue} error={preview && !preview.valid ? preview.error : undefined} />
+            {preview?.valid && preview.examples?.[0] && (
+              <Text size='sm' c='dimmed'>
+                Next IPN looks like{' '}
+                <Text span fw={600} c='var(--mantine-color-text)' style={MONO}>
+                  {preview.examples[0]}
+                </Text>
+              </Text>
+            )}
+            <Group justify='space-between'>
+              <Button
+                variant='subtle'
+                size='xs'
+                disabled={!row.pattern}
+                onClick={() => {
+                  setOpened(false);
+                  onSave('');
+                }}
+              >
+                Use default
+              </Button>
+              <Group gap='xs'>
+                <Button variant='default' size='xs' onClick={() => setOpened(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  size='xs'
+                  disabled={!preview?.valid || value === (row.pattern ?? '')}
+                  onClick={() => {
+                    setOpened(false);
+                    onSave(value);
+                  }}
+                >
+                  Save
+                </Button>
+              </Group>
+            </Group>
+          </Stack>
+        </Popover.Dropdown>
+      </Popover>
     </Group>
   );
 }
@@ -440,7 +494,12 @@ function CategoryCard({ context, overview, reload }: { context: InvenTreePluginC
                   />
                 </Table.Td>
                 <Table.Td>
-                  <PatternCell context={context} row={row} onSave={(pattern) => saveRule(row, { pattern })} />
+                  <PatternCell
+                    context={context}
+                    row={row}
+                    defaultPattern={overview.settings.DEFAULT_PATTERN}
+                    onSave={(pattern) => saveRule(row, { pattern })}
+                  />
                 </Table.Td>
                 <Table.Td>
                   {example ? (
